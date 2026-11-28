@@ -163,6 +163,8 @@ public:
     void getDate(int, int&, int&, int&) override {}
     void getTime(int, int&, int&, int&, int&) override {}
     void getTimestamp(int, int&, int&, int&, int&, int&, int&, int&) override {}
+    void getTimeTz(int, int&, int&, int&, int&, int&, std::string&) override {}
+    void getTimestampTz(int, int&, int&, int&, int&, int&, int&, int&, int&, std::string&) override {}
 
     int getColumnCount() override { return 5; }
     std::string getColumnName(int) override { return ""; }
@@ -370,7 +372,6 @@ void Database::lockChildren() {}
 void Database::unlockChildren() {}
 bool Database::getChildren(std::vector<MetadataItem*>&) { return false; }
 void Database::loadProperties() { MetadataItem::loadProperties(); }
-void Database::invalidate() { MetadataItem::invalidate(); }
 
 MetadataLoaderTransaction::MetadataLoaderTransaction(MetadataLoader*) {}
 MetadataLoaderTransaction::~MetadataLoaderTransaction() {}
