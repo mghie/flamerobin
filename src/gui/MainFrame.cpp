@@ -2213,8 +2213,7 @@ void MainFrame::showGeneratorValue(Generator* g)
     if (g)
     {
         // make sure value is reloaded from database
-        g->invalidate();
-        g->ensurePropertiesLoaded();
+        g->loadValue();
     }
 }
 
