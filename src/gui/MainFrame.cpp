@@ -256,12 +256,12 @@ void MainFrame::buildMainMenu()
     menuBarM->Append(viewMenu, _("&View"));
 
     wxMenu* serverMenu = new wxMenu();
-    serverMenu->Append(Cmds::Menu_RegisterServer, _("&Register server..."));
-    serverMenu->Append(Cmds::Menu_UnRegisterServer, _("&Unregister server"));
-    serverMenu->Append(Cmds::Menu_ServerProperties, _("Server registration &info"));
+    serverMenu->Append(Cmds::Menu_RegisterServer, _("&Register Server..."));
+    serverMenu->Append(Cmds::Menu_UnRegisterServer, _("&Unregister Server"));
+    serverMenu->Append(Cmds::Menu_ServerProperties, _("Server Registration &Info"));
     serverMenu->AppendSeparator();
-    serverMenu->Append(Cmds::Menu_GetServerVersion, _("Retrieve server &version"));
-    serverMenu->Append(Cmds::Menu_ManageUsers, _("&Manage users"));
+    serverMenu->Append(Cmds::Menu_GetServerVersion, _("Show Server &Version"));
+    serverMenu->Append(Cmds::Menu_ManageUsers, _("&Manage Users"));
     menuBarM->Append(serverMenu, _("&Server"));
 
 
