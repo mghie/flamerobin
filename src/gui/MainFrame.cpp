@@ -290,21 +290,25 @@ void MainFrame::buildMainMenu()
     objectMenuM->Append(Cmds::Menu_NewObject, _("New"), newMenu);
     menuBarM->Append(objectMenuM, _("&Object"));
 
+    wxMenu* toolsMenu = new wxMenu();
+    toolsMenu->Append(Cmds::Menu_CheckForUpdates, _("&Check for Updates"));
+    menuBarM->Append(toolsMenu, _("&Tools"));
+
     wxMenu* helpMenu = new wxMenu();
     helpMenu->Append(Cmds::Menu_Manual, _("&Manual"));
-    helpMenu->Append(Cmds::Menu_RelNotes, _("&What's new"));
+    helpMenu->Append(Cmds::Menu_RelNotes, _("&What's New"));
     helpMenu->Append(Cmds::Menu_License, _("&License"));
     helpMenu->AppendSeparator();
-    helpMenu->Append(Cmds::Menu_URLHomePage, _("FlameRobin &home page"));
-    helpMenu->Append(Cmds::Menu_URLProjectPage, _("Github &project page"));
-    helpMenu->Append(Cmds::Menu_URLFeatureRequest, _("Github &feature requests"));
-    helpMenu->Append(Cmds::Menu_URLBugReport, _("Github &bug reports"));
-    helpMenu->Append(Cmds::Menu_URLCopilot, _("Chat with &Copilot (AI)..."));
-    helpMenu->Append(Cmds::Menu_CheckForUpdates, _("&Check for updates..."));
+    helpMenu->Append(Cmds::Menu_URLHomePage, _("FlameRobin &Home Page"));
+    helpMenu->Append(Cmds::Menu_URLProjectPage, _("GitHub &Project Page"));
+    helpMenu->Append(Cmds::Menu_URLFeatureRequest, _("GitHub &Feature Requests"));
+    helpMenu->Append(Cmds::Menu_URLBugReport, _("GitHub &Bug Reports"));
+    helpMenu->AppendSeparator();
+    helpMenu->Append(Cmds::Menu_URLCopilot, _("Chat with &Copilot (AI)"));
 #ifndef __WXMAC__
     helpMenu->AppendSeparator();
 #endif
-    helpMenu->Append(wxID_ABOUT, _("&About"));
+    helpMenu->Append(wxID_ABOUT, _("&About FlameRobin"));
     menuBarM->Append(helpMenu, _("&Help"));
     SetMenuBar(menuBarM);
 
