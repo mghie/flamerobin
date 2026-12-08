@@ -292,11 +292,13 @@ void MainFrame::buildMainMenu()
     helpMenu->Append(Cmds::Menu_License, _("&License"));
     helpMenu->AppendSeparator();
     helpMenu->Append(Cmds::Menu_URLHomePage, _("FlameRobin &home page"));
-    helpMenu->Append(Cmds::Menu_URLProjectPage, _("Github &project page"));
-    helpMenu->Append(Cmds::Menu_URLFeatureRequest, _("Github &feature requests"));
-    helpMenu->Append(Cmds::Menu_URLBugReport, _("Github &bug reports"));
+    helpMenu->Append(Cmds::Menu_URLProjectPage, _("GitHub &project page"));
+    helpMenu->Append(Cmds::Menu_URLFeatureRequest, _("GitHub &feature requests"));
+    helpMenu->Append(Cmds::Menu_URLBugReport, _("GitHub &bug reports"));
+    helpMenu->AppendSeparator();
     helpMenu->Append(Cmds::Menu_URLMcpGuide, _("AI && MCP &integration guide"));
-    helpMenu->Append(Cmds::Menu_CheckForUpdates, _("&Check for updates..."));
+    helpMenu->AppendSeparator();
+    helpMenu->Append(Cmds::Menu_CheckForUpdates, _("&Check for updates"));
 #ifndef __WXMAC__
     helpMenu->AppendSeparator();
 #endif
