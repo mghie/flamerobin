@@ -255,7 +255,6 @@ void MainFrame::buildMainMenu()
     viewMenu->AppendSeparator();
     viewMenu->Append(wxID_PREFERENCES, _("P&references..."));
     menuBarM->Append(viewMenu, _("&View"));
-//    frameManager().setWindowMenu(viewMenu);
 
     wxMenu* serverMenu = new wxMenu();
     serverMenu->Append(Cmds::Menu_RegisterServer, _("&Register server..."));
@@ -829,7 +828,6 @@ void MainFrame::doBeforeDestroy()
     BaseFrame::saveAllFrameSettings();
 
     Raise();
-    //frameManager().setWindowMenu(0);    // tell it not to update menus anymore
 
     // the next few lines fix the (threading?) problem on some Linux distributions
     // which leave FlameRobin running if there were connected databases upon exit.
