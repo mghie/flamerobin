@@ -1,4 +1,4 @@
-/*
+﻿/*
   Copyright (c) 2004-2026 The FlameRobin Development Team
 
   Permission is hereby granted, free of charge, to any person obtaining
@@ -226,8 +226,6 @@ void MainFrame::buildMainMenu()
     databaseMenuM->Append(Cmds::Menu_RegisterDatabase, _("R&egister existing database..."));
     databaseMenuM->Append(Cmds::Menu_CreateDatabase, _("Create &new database..."));
     databaseMenuM->Append(Cmds::Menu_RestoreIntoNew, _("Restore bac&kup into new database..."));
-    // the benchmark needs no registered database
-    databaseMenuM->Append(Cmds::Menu_BenchmarkTest, _("Performance &Benchmark && Diagnosis..."));
     databaseMenuM->AppendSeparator();
     // the items above stay, OnMainMenuOpen() rebuilds the ones below
     databaseMenuFixedItemsM = databaseMenuM->GetMenuItemCount();
@@ -253,18 +251,18 @@ void MainFrame::buildMainMenu()
     viewMenu->AppendSeparator();
     viewMenu->Append(Cmds::Menu_ClearMasterPassword, _("Clear cached &master password"));
     viewMenu->AppendSeparator();
-    viewMenu->Append(wxID_PREFERENCES, _("P&references..."));
+    viewMenu->Append(wxID_PREFERENCES, _("&Preferences"));
     menuBarM->Append(viewMenu, _("&View"));
 
     wxMenu* serverMenu = new wxMenu();
     serverMenu->Append(Cmds::Menu_RegisterServer, _("&Register server..."));
-    serverMenu->Append(Cmds::Menu_UnRegisterServer, _("&Unregister server"));
+    serverMenu->Append(Cmds::Menu_CloneServer, _("&Clone server registration..."));
     serverMenu->Append(Cmds::Menu_ServerProperties, _("Server registration &info"));
+    serverMenu->Append(Cmds::Menu_UnRegisterServer, _("&Unregister server"));
     serverMenu->AppendSeparator();
     serverMenu->Append(Cmds::Menu_GetServerVersion, _("Retrieve server &version"));
     serverMenu->Append(Cmds::Menu_ManageUsers, _("&Manage users"));
     menuBarM->Append(serverMenu, _("&Server"));
-
 
     objectMenuM = new wxMenu();
     wxMenu* newMenu = new wxMenu();
@@ -290,21 +288,33 @@ void MainFrame::buildMainMenu()
     objectMenuM->Append(Cmds::Menu_NewObject, _("New"), newMenu);
     menuBarM->Append(objectMenuM, _("&Object"));
 
+    wxMenu* toolsMenu = new wxMenu();
+    toolsMenu->Append(Cmds::Menu_IsqlTerminal, _("Connect using &Interactive SQL Utility"));
+    toolsMenu->AppendSeparator();
+    toolsMenu->Append(Cmds::Menu_BenchmarkTest, _("Performance &Benchmark and Diagnosis..."));
+    toolsMenu->Append(Cmds::Menu_VectorInstallerWizard, _("Firebird AI and &Vector Installer Wizard..."));
+    toolsMenu->Append(Cmds::Menu_CreateDockerFirebird, _("Create Firebird in &Docker..."));
+    toolsMenu->AppendSeparator();
+    toolsMenu->Append(Cmds::Menu_ClearMasterPassword, _("Clear cached &master password"));
+    toolsMenu->AppendSeparator();
+    toolsMenu->Append(Cmds::Menu_CheckForUpdates, _("&Check for updates"));
+    menuBarM->Append(toolsMenu, _("&Tools"));
+
     wxMenu* helpMenu = new wxMenu();
     helpMenu->Append(Cmds::Menu_Manual, _("&Manual"));
     helpMenu->Append(Cmds::Menu_RelNotes, _("&What's new"));
     helpMenu->Append(Cmds::Menu_License, _("&License"));
     helpMenu->AppendSeparator();
     helpMenu->Append(Cmds::Menu_URLHomePage, _("FlameRobin &home page"));
-    helpMenu->Append(Cmds::Menu_URLProjectPage, _("Github &project page"));
-    helpMenu->Append(Cmds::Menu_URLFeatureRequest, _("Github &feature requests"));
-    helpMenu->Append(Cmds::Menu_URLBugReport, _("Github &bug reports"));
-    helpMenu->Append(Cmds::Menu_URLMcpGuide, _("AI && MCP &integration guide"));
-    helpMenu->Append(Cmds::Menu_CheckForUpdates, _("&Check for updates..."));
+    helpMenu->Append(Cmds::Menu_URLProjectPage, _("GitHub &project page"));
+    helpMenu->Append(Cmds::Menu_URLFeatureRequest, _("GitHub &feature requests"));
+    helpMenu->Append(Cmds::Menu_URLBugReport, _("GitHub &bug reports"));
+    helpMenu->AppendSeparator();
+    helpMenu->Append(Cmds::Menu_URLMcpGuide, _("A&I and MCP integration guide"));
 #ifndef __WXMAC__
     helpMenu->AppendSeparator();
 #endif
-    helpMenu->Append(wxID_ABOUT, _("&About"));
+    helpMenu->Append(wxID_ABOUT, _("&About FlameRobin"));
     menuBarM->Append(helpMenu, _("&Help"));
     SetMenuBar(menuBarM);
 
@@ -608,16 +618,18 @@ void MainFrame::OnMainMenuOpen(wxMenuEvent& event)
         // rebuild object menu
         while (objectMenuM->GetMenuItemCount() > 2)
             objectMenuM->Destroy(objectMenuM->FindItemByPosition(2));
-        if (objectMenuM->GetMenuItemCount() == 1)
-            objectMenuM->AppendSeparator();
 
         // object has to be subitem of database
         DatabasePtr db = m->getDatabase();
         if (db && db.get() != m)
         {
+            if (objectMenuM->GetMenuItemCount() == 1)
+                objectMenuM->AppendSeparator();
+
             MainObjectMenuMetadataItemVisitor visitor(objectMenuM);
             m->acceptVisitor(&visitor);
         }
+
         if (objectMenuM->GetMenuItemCount() == 2)   // separator
             objectMenuM->Destroy(objectMenuM->FindItemByPosition(1));
     }
