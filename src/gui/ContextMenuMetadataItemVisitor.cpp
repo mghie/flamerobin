@@ -121,9 +121,9 @@ void MainObjectMenuMetadataItemVisitor::visitDatabase(Database& database)
     menuM->Append(0, _("&Maintenance and monitoring"), maintenanceMonitoringMenu);
 
     wxMenu* securityMenu = new wxMenu();
-    addSqlSecurityItem(database);
-    if (securityMenu->GetMenuItemCount() > 0)
-        securityMenu->AppendSeparator();
+    wxMenuItem* sqlSecurityItem = securityMenu->Append(Cmds::Menu_SetSqlSecurity, _("&Set SQL security..."));
+    sqlSecurityItem->Enable(database.getODSVersion().isFB40OrHigher());
+    securityMenu->AppendSeparator();
     securityMenu->Append(Cmds::Menu_SystemPrivilegeMatrix, _("&Granular system privilege security matrix..."));
     menuM->Append(0, _("S&ecurity"), securityMenu);
 
