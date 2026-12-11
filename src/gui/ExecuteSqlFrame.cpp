@@ -758,6 +758,61 @@ ExecuteSqlFrame::ExecuteSqlFrame(wxWindow* WXUNUSED(parent), int id,
     setupStyles();
     updateEnvironmentBanner();
     populateConnectionSwitcher();
+
+    // Ask the server for the connection's wire encryption only after the
+    // frame has been shown, so a slow server cannot delay opening the
+    // SQL editor (issue #822).
+    CallAfter(&ExecuteSqlFrame::updateSecurityStatus);
+}
+
+//! The connection field gets most of the free space, the rows fetched and
+//! caret position fields only as much as their texts need (issue #826).
+void ExecuteSqlFrame::setStatusBarWidths()
+{
+    if (!statusbar_1)
+        return;
+    // field width needed for the widest of the given texts
+    auto fieldWidth = [this](std::initializer_list<wxString> texts)
+    {
+        int width = 0;
+        for (const wxString& text : texts)
+            width = std::max(width, statusbar_1->GetTextExtent(text).GetWidth());
+        return width + FromDIP(16);    // borders and padding
+    };
+    int statusbar_widths[] = {
+        -3,
+        fieldWidth({ formatGridFetchStatusText(9999999, false),
+            wxString::Format(_("%d row%s affected directly."), 9999999, "s") }),
+        fieldWidth({ "99999 : 9999", _("File saved") }),
+        -2
+    };
+    statusbar_1->SetStatusWidths(4, statusbar_widths);
+}
+
+//! Shows the connection in the first status bar field, and the full
+//! connection and wire encryption in the status bar tooltip, as the field
+//! may be too narrow for long database paths (issue #826).
+void ExecuteSqlFrame::updateConnectionStatus()
+{
+    if (!statusbar_1 || !databaseM)
+        return;
+    wxString info = databaseM->getConnectionInfoString();
+    statusbar_1->SetStatusText(info, 0);
+    if (!wireCryptStatusM.empty())
+        info += "\n" + wxString::Format(_("WireCrypt: %s"), wireCryptStatusM.c_str());
+    statusbar_1->SetToolTip(info);
+}
+
+void ExecuteSqlFrame::updateSecurityStatus()
+{
+    if (!databaseM)
+        return;
+    // the authentication method needs a (potentially slow) MON$ATTACHMENTS
+    // query, so it is not shown here
+    DatabaseSecurityStatus sec =
+        databaseM->getCachedSecurityProtocolStatus(false);
+    wireCryptStatusM = sec.wireEncryption;
+    updateConnectionStatus();
 }
 
 Database* ExecuteSqlFrame::getDatabase() const
@@ -1031,12 +1086,9 @@ void ExecuteSqlFrame::set_properties()
 {
     SetSize(wxSize(628, 488));
 
-    int statusbar_widths[] = { -2, FromDIP(210), FromDIP(140), -2 };
-    statusbar_1->SetStatusWidths(4, statusbar_widths);
+    setStatusBarWidths();
 
-    statusbar_1->SetStatusText(databaseM->getConnectionInfoString(), 0);
-    DatabaseSecurityStatus sec = databaseM->getSecurityProtocolStatus();
-    statusbar_1->SetStatusText(wxString::Format("WireCrypt: %s (%s)", sec.wireEncryption.c_str(), sec.authPlugin.c_str()), 2);
+    updateConnectionStatus();
     statusbar_1->SetStatusText("Rows fetched", 1);
     statusbar_1->SetStatusText("Transaction status", 3);
 
@@ -3318,10 +3370,10 @@ void ExecuteSqlFrame::OnConnectionSwitcherSelect(wxCommandEvent& WXUNUSED(event)
 
     if (statusbar_1)
     {
-        statusbar_1->SetStatusText(databaseM->getConnectionInfoString(), 0);
+        wireCryptStatusM.clear();
+        updateConnectionStatus();
+        CallAfter(&ExecuteSqlFrame::updateSecurityStatus);
         statusbar_1->SetStatusText("Rows fetched", 1);
-        DatabaseSecurityStatus sec = databaseM->getSecurityProtocolStatus();
-        statusbar_1->SetStatusText(wxString::Format("WireCrypt: %s (%s)", sec.wireEncryption.c_str(), sec.authPlugin.c_str()), 2);
         statusbar_1->SetStatusText("Transaction status", 3);
     }
 
@@ -4351,31 +4403,34 @@ bool ExecuteSqlFrame::execute(wxString sql, const wxString& terminator,
             if (transactionM == nullptr)
                 transactionM = databaseM->getDALDatabase()->createTransaction();
 
+            // the access mode the transaction is started with: editing the
+            // grid must be disabled for a read-only transaction (issue #828)
+            fr::TransactionAccessMode startedMode = transactionAccessModeM;
             if (!transactionM->isActive())
             {
                 fr::TransactionIsolationLevel level = transactionIsolationLevelM;
                 fr::TransactionAccessMode mode = transactionAccessModeM;
                 fr::TransactionLockResolution resolution = transactionLockResolutionM;
 
-                if (sql.Upper().Contains("MON$") || sql.Upper().Contains("RDB$") || sql.Upper().Contains("SEC$"))
+                // For SELECTs from system and monitoring tables use a
+                // read-only Read Committed (or Read Consistency on FB4+)
+                // transaction for better stability and to avoid hangs with
+                // Snapshot isolation. Only look at the tables read: system
+                // columns like RDB$DB_KEY of user tables don't count, those
+                // rows must stay editable (issue #828).
+                if (SqlTokenizer::isSystemTableSelect(sql))
                 {
-                    // For MON$ tables, use Read Committed (or Read Consistency on FB4+)
-                    // for better stability and to avoid hangs with Snapshot isolation.
                     if (level != fr::TransactionIsolationLevel::ReadCommitted &&
                         level != fr::TransactionIsolationLevel::ReadConsistency &&
                         level != fr::TransactionIsolationLevel::ReadDirty)
                     {
                         level = fr::TransactionIsolationLevel::ReadCommitted;
                     }
-
-                    // Only switch to Read mode if it's likely a SELECT
-                    if (sql.Upper().Trim(false).StartsWith("SELECT"))
-                    {
-                        mode = fr::TransactionAccessMode::Read;
-                        resolution = fr::TransactionLockResolution::NoWait;
-                    }
+                    mode = fr::TransactionAccessMode::Read;
+                    resolution = fr::TransactionLockResolution::NoWait;
                 }
                 transactionM->setAccessMode(mode);
+                startedMode = mode;
                 transactionM->setIsolationLevel(level);
                 transactionM->setLockResolution(resolution);
             }
@@ -4387,7 +4442,7 @@ bool ExecuteSqlFrame::execute(wxString sql, const wxString& terminator,
             transactionM->start();
             inTransaction(true);
 
-            grid_data->EnableEditing(transactionAccessModeM == fr::TransactionAccessMode::Write);
+            grid_data->EnableEditing(startedMode == fr::TransactionAccessMode::Write);
         }
 
         int fetch1 = 0, mark1 = 0, read1 = 0, write1 = 0, ins1 = 0, upd1 = 0,
@@ -5402,8 +5457,7 @@ void ExecuteSqlFrame::update(Subject*)
         Close();
         return;
     }
-    if (databaseM && statusbar_1)
-        statusbar_1->SetStatusText(databaseM->getConnectionInfoString(), 0);
+    updateConnectionStatus();
     updateEnvironmentBanner();
     populateConnectionSwitcher();
     updateStatsHistoryTabVisibility();

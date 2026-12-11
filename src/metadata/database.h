@@ -211,6 +211,11 @@ private:
     MetadataLoader* metadataLoaderM;
 
     bool connectedM;
+    // cached result of getSecurityProtocolStatus() for the current
+    // connection, see getCachedSecurityProtocolStatus()
+    bool securityStatusCachedM = false;
+    bool securityStatusHasAuthMethodM = false;
+    DatabaseSecurityStatus securityStatusCacheM;
     wxString databaseCharsetM;
     wxString connectionUserM;
     wxString connectionRoleM;
@@ -405,7 +410,17 @@ public:
     DatabaseAuthenticationMode& getAuthenticationMode();
     wxString getRole() const;
     wxString getCryptKeyData() const;
-    DatabaseSecurityStatus getSecurityProtocolStatus();
+    // Reads the connection's protocol, address and wire encryption from
+    // RDB$GET_CONTEXT. The authentication method is only available from
+    // MON$ATTACHMENTS, which can be very slow on busy servers, so it is only
+    // read when includeAuthMethod is true (otherwise authPlugin is empty
+    // for Firebird 3.0 and later).
+    DatabaseSecurityStatus getSecurityProtocolStatus(
+        bool includeAuthMethod = true);
+    // Same as getSecurityProtocolStatus(), but queries the server only once
+    // per connection: the values cannot change while connected (issue #822).
+    DatabaseSecurityStatus getCachedSecurityProtocolStatus(
+        bool includeAuthMethod = true);
 
     fr::IDatabasePtr getDALDatabase() const override;
     void setPath(const wxString& value);
