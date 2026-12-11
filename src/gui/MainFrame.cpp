@@ -1,5 +1,5 @@
-/*
-  Copyright (c) 2004-2022 The FlameRobin Development Team
+﻿/*
+  Copyright (c) 2004-2026 The FlameRobin Development Team
 
   Permission is hereby granted, free of charge, to any person obtaining
   a copy of this software and associated documentation files (the
@@ -62,6 +62,7 @@
 #include "gui/EventWatcherFrame.h"
 #include "gui/ExecuteSql.h"
 #include "gui/ExecuteSqlFrame.h"
+#include "gui/IsqlLauncher.h"
 #include "gui/MainFrame.h"
 #include "MasterPassword.h"
 #include "gui/SchemaCompareDialog.h"
@@ -225,8 +226,6 @@ void MainFrame::buildMainMenu()
     databaseMenuM->Append(Cmds::Menu_RegisterDatabase, _("R&egister existing database..."));
     databaseMenuM->Append(Cmds::Menu_CreateDatabase, _("Create &new database..."));
     databaseMenuM->Append(Cmds::Menu_RestoreIntoNew, _("Restore bac&kup into new database..."));
-    // the benchmark needs no registered database
-    databaseMenuM->Append(Cmds::Menu_BenchmarkTest, _("Performance &Benchmark && Diagnosis..."));
     databaseMenuM->AppendSeparator();
     // the items above stay, OnMainMenuOpen() rebuilds the ones below
     databaseMenuFixedItemsM = databaseMenuM->GetMenuItemCount();
@@ -244,23 +243,26 @@ void MainFrame::buildMainMenu()
     wxMenu* viewMenu = new wxMenu();
     viewMenu->AppendCheckItem(Cmds::Menu_ToggleStatusBar, _("&Status bar"));
     viewMenu->AppendCheckItem(Cmds::Menu_ToggleSearchBar, _("S&earch bar"));
-    viewMenu->AppendCheckItem(Cmds::Menu_ToggleDisconnected, _("&Disconnected databases"));
+    viewMenu->AppendSeparator();
+    viewMenu->AppendCheckItem(Cmds::Menu_ToggleHideServers,
+        _("Hide servers &without connected databases"));
+    viewMenu->AppendCheckItem(Cmds::Menu_ToggleHideDatabases,
+        _("&Hide disconnected databases"));
     viewMenu->AppendSeparator();
     viewMenu->Append(Cmds::Menu_ClearMasterPassword, _("Clear cached &master password"));
     viewMenu->AppendSeparator();
-    viewMenu->Append(wxID_PREFERENCES, _("P&references..."));
+    viewMenu->Append(wxID_PREFERENCES, _("&Preferences"));
     menuBarM->Append(viewMenu, _("&View"));
-//    frameManager().setWindowMenu(viewMenu);
 
     wxMenu* serverMenu = new wxMenu();
     serverMenu->Append(Cmds::Menu_RegisterServer, _("&Register server..."));
-    serverMenu->Append(Cmds::Menu_UnRegisterServer, _("&Unregister server"));
+    serverMenu->Append(Cmds::Menu_CloneServer, _("&Clone server registration..."));
     serverMenu->Append(Cmds::Menu_ServerProperties, _("Server registration &info"));
+    serverMenu->Append(Cmds::Menu_UnRegisterServer, _("&Unregister server"));
     serverMenu->AppendSeparator();
     serverMenu->Append(Cmds::Menu_GetServerVersion, _("Retrieve server &version"));
     serverMenu->Append(Cmds::Menu_ManageUsers, _("&Manage users"));
     menuBarM->Append(serverMenu, _("&Server"));
-
 
     objectMenuM = new wxMenu();
     wxMenu* newMenu = new wxMenu();
@@ -286,6 +288,18 @@ void MainFrame::buildMainMenu()
     objectMenuM->Append(Cmds::Menu_NewObject, _("New"), newMenu);
     menuBarM->Append(objectMenuM, _("&Object"));
 
+    wxMenu* toolsMenu = new wxMenu();
+    toolsMenu->Append(Cmds::Menu_IsqlTerminal, _("Connect using &Interactive SQL Utility"));
+    toolsMenu->AppendSeparator();
+    toolsMenu->Append(Cmds::Menu_BenchmarkTest, _("Performance &Benchmark and Diagnosis..."));
+    toolsMenu->Append(Cmds::Menu_VectorInstallerWizard, _("Firebird AI and &Vector Installer Wizard..."));
+    toolsMenu->Append(Cmds::Menu_CreateDockerFirebird, _("Create Firebird in &Docker..."));
+    toolsMenu->AppendSeparator();
+    toolsMenu->Append(Cmds::Menu_ClearMasterPassword, _("Clear cached &master password"));
+    toolsMenu->AppendSeparator();
+    toolsMenu->Append(Cmds::Menu_CheckForUpdates, _("&Check for updates"));
+    menuBarM->Append(toolsMenu, _("&Tools"));
+
     wxMenu* helpMenu = new wxMenu();
     helpMenu->Append(Cmds::Menu_Manual, _("&Manual"));
     helpMenu->Append(Cmds::Menu_RelNotes, _("&What's new"));
@@ -296,19 +310,17 @@ void MainFrame::buildMainMenu()
     helpMenu->Append(Cmds::Menu_URLFeatureRequest, _("GitHub &feature requests"));
     helpMenu->Append(Cmds::Menu_URLBugReport, _("GitHub &bug reports"));
     helpMenu->AppendSeparator();
-    helpMenu->Append(Cmds::Menu_URLMcpGuide, _("AI && MCP &integration guide"));
-    helpMenu->AppendSeparator();
-    helpMenu->Append(Cmds::Menu_CheckForUpdates, _("&Check for updates"));
+    helpMenu->Append(Cmds::Menu_URLMcpGuide, _("A&I and MCP integration guide"));
 #ifndef __WXMAC__
     helpMenu->AppendSeparator();
 #endif
-    helpMenu->Append(wxID_ABOUT, _("&About"));
+    helpMenu->Append(wxID_ABOUT, _("&About FlameRobin"));
     menuBarM->Append(helpMenu, _("&Help"));
     SetMenuBar(menuBarM);
 
     // update checkboxes
+    config().setValue("HideDisconnectedServers", false);
     config().setValue("HideDisconnectedDatabases", false);
-    viewMenu->Check(Cmds::Menu_ToggleDisconnected, true);
     if (config().get("showStatusBar", true))
     {
         CreateStatusBar();
@@ -541,7 +553,8 @@ EVT_UPDATE_UI(Cmds::Menu_StartupDatabase, MainFrame::OnMenuUpdateIfDatabaseNotCo
 
     EVT_MENU(Cmds::Menu_ToggleStatusBar, MainFrame::OnMenuToggleStatusBar)
     EVT_MENU(Cmds::Menu_ToggleSearchBar, MainFrame::OnMenuToggleSearchBar)
-    EVT_MENU(Cmds::Menu_ToggleDisconnected, MainFrame::OnMenuToggleDisconnected)
+    EVT_MENU(Cmds::Menu_ToggleHideServers, MainFrame::OnMenuToggleHideServers)
+    EVT_MENU(Cmds::Menu_ToggleHideDatabases, MainFrame::OnMenuToggleHideDatabases)
 
     EVT_TEXT_ENTER(MainFrame::ID_search_box, MainFrame::OnSearchBoxEnter)
     EVT_TEXT(MainFrame::ID_search_box, MainFrame::OnSearchTextChange)
@@ -605,16 +618,18 @@ void MainFrame::OnMainMenuOpen(wxMenuEvent& event)
         // rebuild object menu
         while (objectMenuM->GetMenuItemCount() > 2)
             objectMenuM->Destroy(objectMenuM->FindItemByPosition(2));
-        if (objectMenuM->GetMenuItemCount() == 1)
-            objectMenuM->AppendSeparator();
 
         // object has to be subitem of database
         DatabasePtr db = m->getDatabase();
         if (db && db.get() != m)
         {
+            if (objectMenuM->GetMenuItemCount() == 1)
+                objectMenuM->AppendSeparator();
+
             MainObjectMenuMetadataItemVisitor visitor(objectMenuM);
             m->acceptVisitor(&visitor);
         }
+
         if (objectMenuM->GetMenuItemCount() == 2)   // separator
             objectMenuM->Destroy(objectMenuM->FindItemByPosition(1));
     }
@@ -769,14 +784,11 @@ void MainFrame::OnTreeItemActivate(wxTreeEvent& event)
             case ntDMLTrigger:
             case ntException:
             case ntPublication:
-            case ntReplication:
             case ntRole:
             case ntSysRole:
             case ntUser:
             case ntUsers:
             case ntIndex:
-            case ntSysIndices:
-            case ntUsrIndices:
                 {
                     wxCommandEvent evt(wxEVT_COMMAND_MENU_SELECTED,
                         Cmds::Menu_ObjectProperties);
@@ -825,7 +837,6 @@ void MainFrame::doBeforeDestroy()
     BaseFrame::saveAllFrameSettings();
 
     Raise();
-    //frameManager().setWindowMenu(0);    // tell it not to update menus anymore
 
     // the next few lines fix the (threading?) problem on some Linux distributions
     // which leave FlameRobin running if there were connected databases upon exit.
@@ -2003,6 +2014,13 @@ void MainFrame::OnMenuIsqlTerminal(wxCommandEvent& WXUNUSED(event))
     wxString password = db->getDecryptedPassword();
     wxString role = db->getRole();
 
+#if defined(__WXMSW__)
+    wxString isqlCmd = resolveWindowsIsqlExecutable(
+        db->getClientLibrary(), queryWindowsFirebirdInstanceDirs());
+    wxString cmdLine = buildWindowsIsqlTerminalCommand(
+        isqlCmd, user, password, role, connStr);
+    wxExecute(cmdLine, wxEXEC_ASYNC);
+#else
     wxString args;
     if (!user.empty())
         args << " -u " << user;
@@ -2018,9 +2036,7 @@ void MainFrame::OnMenuIsqlTerminal(wxCommandEvent& WXUNUSED(event))
     isqlCmd = "isql-fb";
 #endif
 
-#if defined(__WXMSW__)
-    wxExecute("cmd.exe /k " + isqlCmd + args, wxEXEC_ASYNC);
-#elif defined(__WXMAC__)
+#if defined(__WXMAC__)
     wxString cmdLine = "osascript -e \"tell application \\\"Terminal\\\" to do script \\\"" + isqlCmd + args + "\\\"\"";
     wxExecute(cmdLine, wxEXEC_ASYNC);
 #else
@@ -2036,6 +2052,7 @@ void MainFrame::OnMenuIsqlTerminal(wxCommandEvent& WXUNUSED(event))
 
     wxString cmdLine = terminalCmd + " -e \"" + isqlCmd + args + "\"";
     wxExecute(cmdLine, wxEXEC_ASYNC);
+#endif
 #endif
 }
 
@@ -2397,9 +2414,16 @@ void MainFrame::OnMenuAddColumn(wxCommandEvent& WXUNUSED(event))
     getURIProcessor().handleURI(uri);
 }
 
-void MainFrame::OnMenuToggleDisconnected(wxCommandEvent& event)
+void MainFrame::OnMenuToggleHideServers(wxCommandEvent& event)
 {
-    config().setValue("HideDisconnectedDatabases", !event.IsChecked());
+    config().setValue("HideDisconnectedServers", event.IsChecked());
+    // no need to call notifyAllServers() - DBH tree nodes observe the global
+    // config objects themselves
+}
+
+void MainFrame::OnMenuToggleHideDatabases(wxCommandEvent& event)
+{
+    config().setValue("HideDisconnectedDatabases", event.IsChecked());
     // no need to call notifyAllServers() - DBH tree nodes observe the global
     // config objects themselves
 }

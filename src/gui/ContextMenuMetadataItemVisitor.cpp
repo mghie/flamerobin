@@ -1,4 +1,4 @@
-/*
+﻿/*
   Copyright (c) 2004-2022 The FlameRobin Development Team
 
   Permission is hereby granted, free of charge, to any person obtaining
@@ -86,51 +86,68 @@ void MainObjectMenuMetadataItemVisitor::visitDatabase(Database& database)
     menuM->Append(Cmds::Menu_Reconnect, _("Reconnec&t"));
     addSeparator();
     menuM->Append(Cmds::Menu_ExecuteStatements, _("Execute &SQL statements"));
-    menuM->Append(Cmds::Menu_IsqlTerminal, _("Connect with &ISQL Terminal"));
-    menuM->Append(Cmds::Menu_VisualizeSchema, _("Visualize Schema"));
-    menuM->Append(Cmds::Menu_CompareSchemas, _("Compare &Schema..."));
-    menuM->Append(Cmds::Menu_SessionMonitor, _("Live Session & Transaction Monitor..."));
-    menuM->Append(Cmds::Menu_DatabaseMaintenanceDashboard, _("Maintenance & Health Dashboard..."));
+    addSeparator();
+
+    wxMenu* backupRestoreMenu = new wxMenu();
+    backupRestoreMenu->Append(Cmds::Menu_Backup, _("&Backup database..."));
+    backupRestoreMenu->Append(Cmds::Menu_Restore, _("&Restore database..."));
+    backupRestoreMenu->AppendSeparator();
+    backupRestoreMenu->Append(Cmds::Menu_BackupScheduler, _("&Automated backup schedule and cloud sync..."));
+    menuM->Append(0, _("&Backup and restore"), backupRestoreMenu);
+
+    wxMenu* developmentMenu = new wxMenu();
+    developmentMenu->Append(Cmds::Menu_GenerateData, _("&Test data generator"));
+    developmentMenu->AppendSeparator();
+    developmentMenu->Append(Cmds::Menu_VisualizeSchema, _("&Visualize Schema"));
+    developmentMenu->Append(Cmds::Menu_CompareSchemas, _("&Compare Schema..."));
+    developmentMenu->AppendSeparator();
+    developmentMenu->Append(Cmds::Menu_RecreateDatabase, _("&Recreate empty database"));
+    developmentMenu->AppendSeparator();
+    developmentMenu->Append(Cmds::Menu_DropDatabase, _("&Drop database"));
+    menuM->Append(0, _("De&velopment"), developmentMenu);
+
+    wxMenu* maintenanceMonitoringMenu = new wxMenu();
+    maintenanceMonitoringMenu->Append(Cmds::Menu_DatabaseMaintenanceDashboard, _("Maintenance and health &dashboard..."));
+    maintenanceMonitoringMenu->AppendSeparator();
+    maintenanceMonitoringMenu->Append(Cmds::Menu_Maintenance, _("&Maintenance..."));
+    maintenanceMonitoringMenu->AppendSeparator();
+    maintenanceMonitoringMenu->Append(Cmds::Menu_ShutdownDatabase, _("&Shutdown database"));
+    maintenanceMonitoringMenu->Append(Cmds::Menu_StartupDatabase, _("S&tartup database"));
+    maintenanceMonitoringMenu->AppendSeparator();
+    maintenanceMonitoringMenu->Append(Cmds::Menu_SessionMonitor, _("&Live session and transaction monitor..."));
+    maintenanceMonitoringMenu->AppendSeparator();
+    maintenanceMonitoringMenu->Append(Cmds::Menu_MonitorEvents, _("Monitor &events"));
+    maintenanceMonitoringMenu->Append(Cmds::Menu_MonitorTransactions, _("Monitor &transactions"));
+    menuM->Append(0, _("&Maintenance and monitoring"), maintenanceMonitoringMenu);
+
+    wxMenu* securityMenu = new wxMenu();
+    wxMenuItem* sqlSecurityItem = securityMenu->Append(Cmds::Menu_SetSqlSecurity, _("&Set SQL security..."));
+    sqlSecurityItem->Enable(database.getODSVersion().isFB40OrHigher());
+    securityMenu->AppendSeparator();
+    securityMenu->Append(Cmds::Menu_SystemPrivilegeMatrix, _("&Granular system privilege security matrix..."));
+    menuM->Append(0, _("S&ecurity"), securityMenu);
+
+    addSeparator();
     addGenerateCodeMenu(database);
     addSeparator();
+    wxMenu* registrationMenu = new wxMenu();
+    registrationMenu->Append(Cmds::Menu_DatabaseRegistrationInfo, _("&Information"));
+    registrationMenu->AppendSeparator();
+    registrationMenu->Append(Cmds::Menu_CloneDatabase, _("C&lone on this server..."));
+    registrationMenu->Append(Cmds::Menu_CopyDatabaseToServer, _("&Copy to another server..."));
+    registrationMenu->Append(Cmds::Menu_MoveDatabaseToServer, _("&Move to another server..."));
+    registrationMenu->AppendSeparator();
+    registrationMenu->Append(Cmds::Menu_UnRegisterDatabase, _("&Remove"));
+    menuM->Append(0, _("Database reg&istration"), registrationMenu);
 
-    wxMenu* toolsMenu = new wxMenu();
-    menuM->Append(0, _("&Tools"), toolsMenu);
-    // Tools submenu
-    toolsMenu->Append(Cmds::Menu_Backup, _("&Backup database"));
-    toolsMenu->Append(Cmds::Menu_BackupScheduler, _("&Automated Backup Schedule & Cloud Sync..."));
-    toolsMenu->Append(Cmds::Menu_Restore, _("Rest&ore database"));
     addSeparator();
-    toolsMenu->Append(Cmds::Menu_RecreateDatabase, _("Recreate empty database"));
-    addSeparator(); 
-    toolsMenu->Append(Cmds::Menu_ShutdownDatabase, _("Shutdown database"));
-    toolsMenu->Append(Cmds::Menu_StartupDatabase, _("Startup database"));
-    addSeparator();
-    toolsMenu->Append(Cmds::Menu_VectorInstallerWizard, _("Firebird AI & Vector Installer Wizard..."));
-    toolsMenu->Append(Cmds::Menu_SystemPrivilegeMatrix, _("Granular System Privilege Security Matrix..."));
-    toolsMenu->Append(Cmds::Menu_SetReplicaMode, _("Set replication &mode..."));
-    toolsMenu->Append(Cmds::Menu_ReplicationStatus, _("Replication &status..."));
-    addSeparator();
-    toolsMenu->Append(Cmds::Menu_Maintenance, _("&Maintenance..."));
-    addSeparator();
-    toolsMenu->Append(Cmds::Menu_MonitorEvents, _("&Monitor events"));
-    toolsMenu->Append(Cmds::Menu_MonitorTransactions, _("Monitor &transactions"));
-    toolsMenu->Append(Cmds::Menu_GenerateData, _("&Test data generator"));
-    toolsMenu->Append(Cmds::Menu_BenchmarkTest, _("Performance &Benchmark && Diagnosis..."));
-
-    menuM->Append(Cmds::Menu_DropDatabase, _("Dr&op database"));
-    addSeparator();
-    menuM->Append(Cmds::Menu_DatabaseRegistrationInfo,
-        _("Database registration &info"));
-    menuM->Append(Cmds::Menu_CloneDatabase, _("C&lone registration info"));
-    menuM->Append(Cmds::Menu_MoveDatabaseToServer, _("&Move registration to server..."));
-    menuM->Append(Cmds::Menu_UnRegisterDatabase, _("&Unregister database"));
-    menuM->Append(Cmds::Menu_DatabasePreferences,
-        _("Database &preferences"));
+    menuM->Append(Cmds::Menu_DatabasePreferences, _("Database &preferences"));
     addSeparator();
     addRefreshItem();
-    addSqlSecurityItem(database);
     menuM->Append(Cmds::Menu_DatabaseProperties, _("P&roperties"));
+
+    //toolsMenu->Append(Cmds::Menu_SetReplicaMode, _("Set replication &mode..."));
+    //toolsMenu->Append(Cmds::Menu_ReplicationStatus, _("Replication &status..."));
 }
 
 void MainObjectMenuMetadataItemVisitor::visitDomain(Domain& domain)
@@ -401,9 +418,7 @@ void MainObjectMenuMetadataItemVisitor::visitSysRoles(SysRoles& sysRoles)
 
 void MainObjectMenuMetadataItemVisitor::visitRoot(Root& root)
 {
-    menuM->Append(Cmds::Menu_RegisterServer, _("&Register server"));
-    menuM->Append(Cmds::Menu_CreateDockerFirebird, _("Create Firebird in Docker..."));
-    menuM->Append(Cmds::Menu_BenchmarkTest, _("Performance &Benchmark && Diagnosis..."));
+    menuM->Append(Cmds::Menu_RegisterServer, _("&Register server..."));
     addSeparator();
     addGenerateCodeMenu(root);
     addSeparator();
@@ -416,21 +431,19 @@ void MainObjectMenuMetadataItemVisitor::visitRoot(Root& root)
 void MainObjectMenuMetadataItemVisitor::visitServer(Server& server)
 {
     menuM->Append(Cmds::Menu_RegisterDatabase,
-        _("&Register existing database"));
-    menuM->Append(Cmds::Menu_CreateDatabase, _("Create &new database"));
+        _("R&egister database..."));
+    menuM->Append(Cmds::Menu_CreateDatabase, _("Create &new database..."));
     menuM->Append(Cmds::Menu_RestoreIntoNew,
-        _("Restore bac&kup into new database"));
-    menuM->Append(Cmds::Menu_CreateDockerFirebird, _("Create Firebird in Docker..."));
+        _("Restore bac&kup into new database..."));
+    addSeparator();
+    menuM->Append(Cmds::Menu_CloneServer, _("&Clone server registration..."));
+    menuM->Append(Cmds::Menu_ServerProperties, _("Server registration &info"));
+    menuM->Append(Cmds::Menu_UnRegisterServer, _("&Unregister server"));
     addSeparator();
     addGenerateCodeMenu(server);
     addSeparator();
     menuM->Append(Cmds::Menu_GetServerVersion, _("Retrieve server &version"));
     menuM->Append(Cmds::Menu_ManageUsers, _("&Manage users"));
-    menuM->Append(Cmds::Menu_BenchmarkTest, _("Performance &Benchmark && Diagnosis..."));
-    addSeparator();
-    menuM->Append(Cmds::Menu_UnRegisterServer, _("&Unregister server"));
-    menuM->Append(Cmds::Menu_ServerProperties,
-        _("Server registration &info"));
 }
 
 void MainObjectMenuMetadataItemVisitor::visitTable(Table& table)

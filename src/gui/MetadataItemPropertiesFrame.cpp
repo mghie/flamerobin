@@ -766,7 +766,6 @@ bool PageHandler::handleURI(URI& uri)
     }
 
     mpp->setPage(uri.getParam("type"));
-    //frameManager().rebuildMenu();
     return true;
 }
 
