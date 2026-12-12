@@ -54,6 +54,7 @@
 #include "gui/AdvancedMessageDialog.h"
 #include "gui/CommandIds.h"
 #include "gui/CommandManager.h"
+#include "gui/controls/CompletionPopup.h"
 #include "gui/controls/ControlUtils.h"
 #include "gui/controls/DataGrid.h"
 #include "gui/controls/DataGridTable.h"
@@ -266,7 +267,7 @@ bool SqlEditorDropTarget::OnDropText(wxCoord, wxCoord, const wxString& text)
 
 // Setup the Scintilla editor
 SqlEditor::SqlEditor(wxWindow *parent, wxWindowID id)
-    : SearchableEditor(parent, id)
+    : SearchableEditor(parent, id), completionPopupM(nullptr)
 {
     /*wxString s;
     if (config().getValue("SqlEditorFont", s) && !s.empty())
@@ -401,7 +402,7 @@ void SqlEditor::OnKeyDown(wxKeyEvent& event)
 
 void SqlEditor::OnContextMenu(wxContextMenuEvent& event)
 {
-    if (AutoCompActive() || CallTipActive())
+    if (isCompletionListActive() || CallTipActive())
         return;
     SetFocus();
 
@@ -434,13 +435,49 @@ void SqlEditor::OnContextMenu(wxContextMenuEvent& event)
     PopupMenu(&m, calcContextMenuPosition(event.GetPosition(), this));
 }
 
+void SqlEditor::showCompletionList(int lenEntered, const wxString& words)
+{
+    // set this every time, so that a changed preference is used immediately
+    const int rows = config().get("AutoCompleteVisibleRows", 5);
+#ifdef __WXMAC__
+    // a popup window would take the focus from the editor on macOS
+    AutoCompSetMaxHeight(std::min(std::max(rows, 5), 50));
+    AutoCompShow(lenEntered, words);
+#else
+    if (!completionPopupM)
+    {
+        completionPopupM = new CompletionPopup(this);
+        completionPopupM->setResizeHandler([](int newRows, int newWidth)
+        {
+            config().setValue("AutoCompleteVisibleRows", newRows);
+            config().setValue("AutoCompleteListWidth", newWidth);
+        });
+    }
+    completionPopupM->setPreferredSize(rows,
+        config().get("AutoCompleteListWidth", 0));
+    completionPopupM->showList(lenEntered, wxSplit(words, ' ', '\0'));
+#endif
+}
+
+bool SqlEditor::isCompletionListActive()
+{
+    return AutoCompActive() || (completionPopupM && completionPopupM->isActive());
+}
+
+void SqlEditor::cancelCompletionList()
+{
+    if (AutoCompActive())
+        AutoCompCancel();
+    if (completionPopupM)
+        completionPopupM->cancel();
+}
+
 void SqlEditor::OnKillFocus(wxFocusEvent& event)
 {
 // Milan: this makes STC crash on Mac (tested on Mavericks and Yosemite with wx3.0.x
 //        because showing autocomplete box makes the edit control use focus)
 #ifndef __WXMAC__
-    if (AutoCompActive())
-        AutoCompCancel();
+    cancelCompletionList();
 #endif
     if (CallTipActive())
         CallTipCancel();
@@ -725,7 +762,10 @@ ExecuteSqlFrame::ExecuteSqlFrame(wxWindow* WXUNUSED(parent), int id,
     else
         notebook_pane_3->Hide();
 
-    statusbar_1 = CreateStatusBar(4);
+    // no wxSTB_SHOW_TIPS: updateConnectionStatus() sets its own tooltip
+    // (with the wire encryption), which wx does not allow together with
+    // the automatic tooltips for ellipsized fields (issue #831)
+    statusbar_1 = CreateStatusBar(4, wxSTB_DEFAULT_STYLE & ~wxSTB_SHOW_TIPS);
     SetStatusBarPane(-1);
     button_status_cancel = new wxButton(statusbar_1, Cmds::Query_Cancel,
         _("Cancel"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
@@ -1645,14 +1685,14 @@ void ExecuteSqlFrame::autoCompleteColumns(int pos, int len)
     if (columns.IsEmpty())
         return;
     if (HasWord(styled_text_ctrl_sql->GetTextRange(pos, pos+len), columns))
-        styled_text_ctrl_sql->AutoCompShow(len, columns);
+        styled_text_ctrl_sql->showCompletionList(len, columns);
 }
 
 void ExecuteSqlFrame::autoComplete(bool force)
 {
     if (isExecutingM || inParseStatementsM)
         return;
-    if (styled_text_ctrl_sql->AutoCompActive())
+    if (styled_text_ctrl_sql->isCompletionListActive())
         return;
 
     int autoCompleteChars = 1;
@@ -1702,7 +1742,7 @@ void ExecuteSqlFrame::autoComplete(bool force)
         // GTK version crashes if nothing matches, so this check must be made for GTK
         // For MSW, it doesn't crash but it flashes on the screen (also not very nice)
         if (HasWord(styled_text_ctrl_sql->GetTextRange(start, pos), combinedList))
-            styled_text_ctrl_sql->AutoCompShow(pos-start, combinedList);
+            styled_text_ctrl_sql->showCompletionList(pos-start, combinedList);
     }
 }
 
@@ -1737,7 +1777,7 @@ void ExecuteSqlFrame::OnKeyDown(wxKeyEvent& event)
 
     if (wxWindow::FindFocus() == styled_text_ctrl_sql)
     {
-        if (!styled_text_ctrl_sql->AutoCompActive())
+        if (!styled_text_ctrl_sql->isCompletionListActive())
         {
             enum { acSpace=0, acTab };
             int acc = acSpace;
@@ -1766,7 +1806,7 @@ void ExecuteSqlFrame::OnKeyDown(wxKeyEvent& event)
         else if (key == WXK_RETURN)
         {
             if (!config().get("AutoCompleteWithEnter", true))
-                styled_text_ctrl_sql->AutoCompCancel();
+                styled_text_ctrl_sql->cancelCompletionList();
         }
     }
     event.Skip();
@@ -2846,12 +2886,9 @@ wxArrayInt getSelectedGridRows(DataGrid* grid)
 
 void ExecuteSqlFrame::OnMenuGridDeleteRow(wxCommandEvent& WXUNUSED(event))
 {
-    if (!grid_data->getDataGridTable() || !grid_data->GetNumberRows())
+    DataGridTable* dgt = grid_data->getDataGridTable();
+    if (!dgt || !grid_data->GetNumberRows())
         return;
-
-    // M.B. when this is enabled the grid behaves strange on GTK2 (wx2.8.6)
-    // when deleting multiple items. I didn't test other platforms
-    // grid_data->BeginBatch();
 
     wxArrayInt rows(getSelectedGridRows(grid_data));
     size_t count = rows.GetCount();
@@ -2865,18 +2902,19 @@ void ExecuteSqlFrame::OnMenuGridDeleteRow(wxCommandEvent& WXUNUSED(event))
             return;
     }
 
-    // Since we are not really removing the rows (only changing the color)
-    // we can go from first to last. If we decide to revert to old code
-    // we should go from last to first.
-    for (size_t i = 0; i < rows.GetCount(); i++)
-    {
-        if (grid_data->DeleteRows(rows[i], 1))
-            grid_data->DeselectRow(rows[i]);
-        else
-            break;
-    }
+    if (grid_data->IsCellEditControlEnabled())
+        grid_data->DisableCellEditControl();
 
-    // grid_data->EndBatch();   // see comment for BeginBatch above
+    // The rows are not really removed from the grid (only the color changes).
+    // If deleting fails, keep the remaining rows selected.
+    size_t removed = dgt->removeViewRows(rows);
+    if (removed == count)
+        grid_data->ClearSelection();
+    else
+    {
+        for (size_t i = 0; i < removed; i++)
+            grid_data->DeselectRow(rows[i]);
+    }
 }
 
 void ExecuteSqlFrame::OnMenuGridSetFieldToNULL(wxCommandEvent& WXUNUSED(event))
@@ -4300,8 +4338,8 @@ bool ExecuteSqlFrame::execute(wxString sql, const wxString& terminator,
             executionRunStartedM = false;
         return false;
     }
-    if (styled_text_ctrl_sql->AutoCompActive())
-        styled_text_ctrl_sql->AutoCompCancel();    // remove the list if needed
+    if (styled_text_ctrl_sql->isCompletionListActive())
+        styled_text_ctrl_sql->cancelCompletionList();    // remove the list if needed
     int statsPageIdx = notebook_1->FindPage(notebook_pane_1);
     if (statsPageIdx != wxNOT_FOUND)
         notebook_1->SetSelection(statsPageIdx);
